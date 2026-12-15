@@ -66,6 +66,14 @@ def speed_source(m: "Motor") -> str:
     return "ref" if m.ctrl_mode == CTRL_MODE_REF else "manual"
 
 
+def new_speed_off(actual: int, setting: int) -> bool:
+    """신규모터 실제 속도가 목표와 크게 다른지 (지정값 0x16 을 다시 쓸 조건).
+    차이가 목표의 SPEED_RESEND_PCT % 와 SPEED_RESEND_MIN RPM 을 둘 다 넘어야 함
+    (770 -> 676 처럼 모터가 낼 수 있는 만큼만 도는 경우는 해당 없음)."""
+    diff = abs(actual - setting)
+    return diff > C.SPEED_RESEND_MIN and diff * 100 > setting * C.SPEED_RESEND_PCT
+
+
 def ip_tail(ip: str) -> str:
     """IP 의 마지막(네 번째) 숫자 ('172.27.0.84' -> '84'). 없으면 '-'."""
     return ip.rsplit(".", 1)[-1] if ip else "-"
@@ -127,6 +135,8 @@ class Motor:
     cmd_rpm: Optional[int] = None     # 지정값 (모터에 보낸/모터가 가진 값: 신규모터 0x16, 기존모터제어 h2)
     speed_note: str = ""              # 속도 문제 (기존모터제어: 모터 최고속도 h8 이 설정 속도보다 낮음). 있으면 이상 행
     max_rpm: int = 0                  # 기존모터제어: 모터 최고속도 h8 (1/min, 0 = 설정 없음/모름)
+    off_rounds: int = 0               # 신규모터: 지정값은 목표와 같은데 실제 속도가 크게 다른 점검이 이어진 횟수
+    resends: int = 0                  # 신규모터: 그 때문에 0x16 을 다시 쓴 횟수 (실제 속도가 맞으면 0)
     sent_at: Optional[float] = None   # 속도 변경을 보낸 시각 (화면에서 1초 동안 팬 그림과 행을 붉게)
     speed_src: str = ""               # 속도 지정 방식 (화면 표시용, get_list 가 채움): 'manual' / 'ref' / 'mon' / ''
     disp_ip: str = ""                 # 접속 IP (화면 IP 열, get_list 가 채움)
@@ -1091,7 +1101,32 @@ class HouseLine:
             if r.startstop != 1:
                 self._enqueue_write(_QueueItem(dkey, mid, modbus.build_new_run_write(self._next_tgt_idx(), mid)))
             self._debug(mid, f"[{self.code}][{mid}]-제어RPM:{setting}")
-            if r.rpm != setting:                  # 목표를 그대로 (모터가 가진 값과 다를 때만)
+            resend = False
+            with self._lock:
+                cur = self._motors.get(dkey)
+                if cur is not None:
+                    if r.rpm != setting:
+                        cur.off_rounds = 0
+                    elif (r.automanual == 1 and r.startstop == 1
+                          and new_speed_off(snap.rpm, setting)):
+                        # 지정값은 이미 목표인데 실제 속도가 크게 다름: 모터가 지정값을 따르지 않는 상태
+                        # (현장에서 약 450 으로 머묾). 몇 번 이어지면 0x16 만 다시 씀 (0x13/0x14 는 다시 쓰면 재기동)
+                        cur.off_rounds += 1
+                        if cur.off_rounds >= C.SPEED_RESEND_ROUNDS:
+                            cur.off_rounds = 0
+                            cur.resends += 1
+                            resend = True
+                    else:
+                        cur.off_rounds = 0
+                        cur.resends = 0
+                    resends = cur.resends
+            if resend:
+                msg = (f"[{self.code}] 신규모터 ID {mid}: 지정 {setting} RPM 인데 실제 {snap.rpm} RPM - "
+                       f"지정값 다시 보냄 ({resends}번째)")
+                if resends == 1 or resends % 10 == 0:
+                    log.info(msg)
+                self._debug(mid, msg)
+            if r.rpm != setting or resend:        # 목표를 그대로 (모터가 가진 값과 다를 때, 또는 따르지 않을 때)
                 self._enqueue_write(
                     _QueueItem(dkey, mid, modbus.build_new_rpm_write(self._next_tgt_idx(), mid, setting), speed=True))
                 with self._lock:

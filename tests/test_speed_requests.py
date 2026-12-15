@@ -429,3 +429,62 @@ def test_sent_motor_icon_and_row_turn_red_for_one_second(shown_root):
         shown_root.update()
         time.sleep(0.02)
     assert lv.drawn_icons == ["newmotor"] and _row_fills(lv) == {} and lv._sent_job is None
+
+
+# ---------------------------------------------------------------- 2.7.1 지정값을 따르지 않는 신규모터에 0x16 다시 쓰기
+def test_new_speed_off_rule():
+    from motor_monitor.house import new_speed_off
+    assert new_speed_off(448, 770)                       # 현장: 770 인데 450 근처
+    assert not new_speed_off(676, 770)                   # 모터가 낼 수 있는 만큼 (12% 차이)
+    assert not new_speed_off(720, 800)                   # 10% 느린 팬
+    assert new_speed_off(442, 0)                         # 지정 0 인데 돎
+    assert not new_speed_off(40, 0) and not new_speed_off(130, 100)   # 50 RPM 이하 차이는 무시
+
+
+def test_stuck_new_motor_gets_setting_again(tmp_path, fast):
+    """0x16 에 이미 770 이 있는데 450 으로 도는 모터: 점검 3번 이어지면 0x16 만 다시 씀(0x13/0x14 는 안 씀)."""
+    gw = FakeGateway().start()
+    gw.add_new(5, automanual=1, startstop=1, rpm=770)
+    gw.new_stuck[5] = 450
+    try:
+        p = _plant(tmp_path)
+        _zone(p, gw)
+        h = p.houses["H1R1"]
+        h.add_motor(5, MotorType.NEW_MOTOR, True, set_rpm=770)
+        p.start_line("H1R1")
+        assert _wait(lambda: _rpm_writes(gw, 5) == [770])
+        assert _wait(lambda: h.get_motor("1_5").rpm == 770)
+        time.sleep(0.8)                                                    # 따라가면 더 보내지 않음
+        assert _rpm_writes(gw, 5) == [770]
+        assert [w for w in gw.writes if w[1] != modbus.NEW_REG_RPM] == []   # 수동·동작은 다시 쓰지 않음
+        assert h.get_motor("1_5").resends == 0
+        h.service_stop(join=True)
+    finally:
+        gw.stop()
+
+
+def test_stuck_new_motor_waits_rounds_and_not_in_monitoring(tmp_path, fast, monkeypatch):
+    monkeypatch.setattr(C, "CHECK_INTERVAL", 0.5)
+    gw = FakeGateway().start()
+    gw.add_new(5, automanual=1, startstop=1, rpm=770)
+    gw.new_stuck[5] = 450
+    try:
+        p = _plant(tmp_path, monitoring=True)
+        _zone(p, gw)
+        h = p.houses["H1R1"]
+        h.add_motor(5, MotorType.NEW_MOTOR, True, set_rpm=770)
+        p.start_line("H1R1")
+        time.sleep(2.2)
+        assert _rpm_writes(gw, 5) == []                                    # 모니터링: 쓰지 않음
+        h.service_stop(join=True)
+        p2 = _plant(tmp_path)
+        _zone(p2, gw)
+        h2 = p2.houses["H1R1"]
+        h2.add_motor(5, MotorType.NEW_MOTOR, True, set_rpm=770)
+        t0 = time.time()
+        p2.start_line("H1R1")
+        assert _wait(lambda: _rpm_writes(gw, 5) == [770])
+        assert time.time() - t0 >= 0.9                                     # 첫 점검 + 0.5초 x 2 뒤 (3번째 점검)
+        h2.service_stop(join=True)
+    finally:
+        gw.stop()
