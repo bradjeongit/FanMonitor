@@ -26,6 +26,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from motor_monitor import modbus  # noqa: E402
+from motor_monitor.screen import place_on_launch_monitor  # noqa: E402
 
 try:  # 같은 폴더의 ECblue 통신 공용부 (python tools/mini_control.py 실행 시)
     import ecblue_bus as _bus_mod  # noqa: E402
@@ -442,7 +443,7 @@ class MiniControlApp:
         self.root = root
         self.items_file = items_file or ITEMS_FILE
         root.title("ECblue 미니 제어기")
-        root.geometry("1040x620")
+        place_on_launch_monitor(root, 1040, 620)   # 실행한 모니터(마우스가 있는 모니터) 가운데
         root.minsize(820, 480)
         self.items: List[Item] = []
         self.worker = Worker()

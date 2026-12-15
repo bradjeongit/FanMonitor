@@ -32,6 +32,7 @@ from typing import Callable, Deque, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from motor_monitor import modbus  # noqa: E402
+from motor_monitor.screen import place_on_launch_monitor  # noqa: E402
 
 try:  # 같은 폴더의 모터 스캐너(레지스터 정의·통신) 재사용 (python tools/ecblue_configurator.py 실행 시)
     import motor_scanner as ms  # noqa: E402
@@ -349,7 +350,7 @@ class ConfiguratorApp:
     def _build(self) -> None:
         r = self.root
         r.title(TITLE)
-        r.geometry("1120x720")
+        place_on_launch_monitor(r, 1120, 720)   # 실행한 모니터(마우스가 있는 모니터) 가운데
         r.minsize(900, 600)
         style = ttk.Style(r)
         style.configure("Treeview", rowheight=20)
