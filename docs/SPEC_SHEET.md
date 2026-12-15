@@ -6,7 +6,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 문서 버전 | 2.7.1 (프로그램 버전과 동일) |
+| 문서 버전 | 2.7.2 (프로그램 버전과 동일) |
 | 대상 프로그램 | `motor_monitor` 패키지 (실행: `run.py`) |
 | 기준 | **현재 운영 중인 실행파일 `BLDC_MOTOR_MONITOR.exe`** (VB.NET WPF)를 복원·분석한 동작 |
 | 설정 파일 | `Config.dll` — 운영 프로그램과 같은 파일을 그대로 사용 (7장) |
@@ -46,7 +46,7 @@
 
 | ID | 이름 | 여는 방법 | 크기 | 코드 (파일 / 클래스) | 운영 프로그램 |
 |---|---|---|---|---|---|
-| `SCR-MAIN` | 메인 화면 (1~8구역 가로 배치). 실행 모드: **모니터링 모드**(항상 이 모드로 시작, 4.4절) / **제어 모드** | 프로그램 실행 | Windows: 최대화로 시작 / 그 외 1600×900, 최소 1500×450 | `motor_monitor/ui/main_window.py` / `MainWindow` | `MainWindow` |
+| `SCR-MAIN` | 메인 화면 (1~8구역 가로 배치). 실행 모드: **모니터링 모드**(항상 이 모드로 시작, 4.4절) / **제어 모드** | 프로그램 실행 | Windows: **실행한 모니터(마우스가 있는 모니터)에서** 최대화로 시작 (2.7.2, `screen.place_on_launch_monitor`) / 그 외 1600×900, 최소 1500×450 | `motor_monitor/ui/main_window.py` / `MainWindow` | `MainWindow` |
 | `SCR-CONFIG` | ECblue configurator (별도 프로그램, 3.6절. 예전 `SCR-TESTER` 기존모터 시험기 대체) | `ECBLUE_CONFIGURATOR.exe` / `ecblue_configurator.bat` / `python tools/ecblue_configurator.py` | 1120×720, 최소 900×600 | `tools/ecblue_configurator.py` / `ConfiguratorApp` | – (신규) |
 | `DLG-LINE` | 구역설정 창 | `ZONE-*-BTN-SET` 클릭 | 400×300 고정, 모달 | `motor_monitor/ui/dialogs.py` / `LineSettingsDialog` | `wHOUSE` |
 | `DLG-MOTOR` (ADD) | 모터 추가 창 | `ZONE-*-BTN-ADD` 클릭 | 폭 560, 높이는 종류별로 보이는 줄에 맞춤(최소 340, `MotorDialog._resize`), 모달 (운영 프로그램 400×300 보다 큼) | `dialogs.py` / `MotorDialog(mode="ADD")` | `wMotor` |
@@ -628,6 +628,7 @@ H1R1_MOTORS=0_2/GW:1,0_4/GW:2,1_1/SRC:R/RPM:770/REF:H1R1-1-2/MON:0,2_3@172.27.0.
 | `motor_monitor/crypto3des.py` | Config.dll 암호화/복호화 | `C_3DES` |
 | `motor_monitor/config.py` | Config.dll 읽기/쓰기 | `M_Config` |
 | `motor_monitor/helpers.py` | 구역명 변환, IP/정수 검사 | `M_Functions` |
+| `motor_monitor/screen.py` | 처음 창을 실행한 모니터(마우스가 있는 모니터)의 작업 영역 가운데에 둠·그 모니터에서 최대화 (2.7.2). 운영 프로그램·ECblue configurator·미니 제어기·모터 스캐너·모터 시험기 공통 | – |
 | `motor_monitor/modbus.py` | Modbus 프레임 생성/해석 | `C_HOUSE` GET_MSG_* |
 | `motor_monitor/house.py` | 구역별 모터 관리·정렬·상태·통신 | `C_HOUSE`, `C_LIST_BIND_Data` |
 | `motor_monitor/plant.py` | 전체 구역/설정, 구역별 제어 시작/종료, 에러 로그 보유, 설정 가져오기(7.3절) | `M_Variables` HOUSES/MCONFIG |
@@ -666,6 +667,7 @@ H1R1_MOTORS=0_2/GW:1,0_4/GW:2,1_1/SRC:R/RPM:770/REF:H1R1-1-2/MON:0,2_3@172.27.0.
 
 | 버전 | 날짜 | 변경 내용 | 관련 ID |
 |---|---|---|---|
+| 2.7.2 | 2026-12-15 | **실행한 모니터에 창 띄우기**: 모니터가 여러 대일 때 예전에는 항상 주 모니터에 떴음. 실행할 때 마우스가 있는 모니터(탐색기에서 두 번 누른 모니터)의 작업 영역 가운데에 띄우고, 운영 프로그램은 그 모니터에서 최대화. ECblue configurator·미니 제어기·모터 스캐너·모터 시험기도 같음. 모니터 정보를 못 읽으면 예전처럼 OS 가 위치를 정함 | `SCR-MAIN`, 10 `screen.py` |
 | 2.7.1 | 2026-12-15 | **신규모터가 지정 속도를 따르지 않던 문제**: 현장에서 지정값 0x16=770 이 들어 있는데 약 450 RPM 으로 도는 모터가 대부분이었고, 2.7.0 까지는 지정값이 같으면 보내지 않아 풀리지 않음. 지정값은 같은데 실제가 목표와 20%·50 RPM 넘게 다른 점검이 3번 이어지면 0x16 만 다시 씀(0x13/0x14 는 0 일 때만). 시뮬레이터에 `new_stuck`(0x16 을 쓸 때까지 다른 속도로 도는 모터) 추가. 현장 점검 도구 `tools/new_motor_check.py`(2026-12-15, 읽기 / 쓰기 시험 / `--watch` 읽기 기록) 사용법을 매뉴얼 10-1절에 기록 | 4.6, 5 `P-SPEED-RESEND-*`, 8, 11 |
 | 2.7.0 | 2026-11-23 | **운영 프로그램 요청 8건**: ① 구역설정에 기존모터 IP 2개 (IP 2 는 비울 수 있음, 통신장치마다 따로 접속·상태 점) ② 기존모터 등록 시 IP 1 / IP 2 를 드롭다운으로 선택 (같은 ID 도 통신장치가 다르면 다른 모터) ③ RPM 제어 소스를 구역설정에서 빼고 모터마다(신규모터·기존모터제어: 수동 RPM / 참조 기존모터 구역 > ID). 예전 설정은 모터마다 옮김, 머리 영역 RPM 소스 줄·`DOT-REF` 없앰 ④ 모터별 '모니터링만'(전체 모드와 상관없이 제어 신호 안 보냄, 목록 `감시`) ⑤ 기존모터는 속도를 쓰지 않음을 확인(코드 검토·시험 추가) ⑥ 작동 안 하는 팬(통신 에러·회전수 0)은 행 바탕을 붉게 ⑦ 목록에 IP 열(마지막 숫자) 추가, IP 정렬 ⑧ 기존모터·기존모터제어 연결 시 통신 끊김 시 자동 운전(h17) 확인, 꺼져 있으면 **240초**(요청 5분은 h17 최대 255초라 불가) / 700 RPM 으로 강제 설정 — 모니터링 모드·모니터링만이어도 (사용자 확인) | `DLG-LINE-TXT-SIP2`, `ZONE-*-DOT-OLD2`, `DLG-MOTOR-CB-GW`, `-CB-REFLINE`, `-CB-REFID`, `-CHK-MON`, `COL-IP`, `C-LIST-DEAD`, `C-SRC-MON`, `P-WD-*`, `MSG-LINE-15~17`, `MSG-MOTOR-22~25`, `[MOTOR_OPTION]`, 3.1~3.5, 4.1, 4.3, 4.4, 4.5, 4.7, 7.1, 8 |
 | 2.6.0 | 2026-11-03 | **ECblue configurator** (`SCR-CONFIG`, 예전 기존모터 시험기 `SCR-TESTER` 대체, 요청 9건): ① 이름 ECblue configurator, 실행파일 `ECBLUE_CONFIGURATOR.exe`(`update.bat`·Release 에서 옛 `ECBLUE_TESTER.exe` 지움) ② IP·ID 를 골라 장치 1대만 모니터링·설정 ③ 연결하면 레지스터 값과 의미 표시(모터 스캐너 정의 재사용) ④ 속도 그래프(실제 i14·지정 h2, 기본 1시간) ⑤ 기록은 메모리에 최대 24시간, 닫으면 지움 ⑥ 30초마다 확인, [10초 단위 체크] ⑦ 보기 10분·1시간·6시간·12시간·24시간 ⑧ 10초 단위 체크는 10분 보기에서만 ⑨ 통신 끊김 시 자동 운전(h17 시작 시간 + h5 속도) 지금 값 확인·함께 설정·끄기. 미니 제어기는 통신부를 `tools/ecblue_bus.py` 에서 가져옴(내용 같음) | `SCR-CONFIG`, `CFG-*`, 3.6 |

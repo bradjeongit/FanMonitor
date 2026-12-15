@@ -31,6 +31,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from motor_monitor import modbus  # noqa: E402
+from motor_monitor.screen import place_on_launch_monitor  # noqa: E402
 
 try:
     import tkinter as tk
@@ -557,7 +558,7 @@ class App:
         self.scanning = False
         self.busy_test = False
         root.title(TITLE)
-        root.geometry("980x620")
+        place_on_launch_monitor(root, 980, 620)   # 실행한 모니터(마우스가 있는 모니터) 가운데
         root.minsize(760, 520)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         root.report_callback_exception = lambda *a: log.error("화면 오류\n%s", "".join(traceback.format_exception(*a)))

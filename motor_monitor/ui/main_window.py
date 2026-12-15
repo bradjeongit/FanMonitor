@@ -17,6 +17,7 @@ from .. import constants as C
 from ..helpers import get_house_name, zone_number
 from ..config import ConfigError, read_mini_items
 from ..plant import Plant
+from ..screen import place_on_launch_monitor
 from . import msgbox
 from . import theme as T
 from .dialogs import LineSettingsDialog, MotorDialog
@@ -167,12 +168,8 @@ class MainWindow:
         self.images = T.Images(root)
 
         root.minsize(1500, 450)          # 운영 MinWidth=1500, MinHeight=450
-        root.geometry("1600x900")
-        if T.IS_WINDOWS:
-            try:
-                root.state("zoomed")
-            except tk.TclError:
-                pass
+        # 실행한 모니터(마우스가 있는 모니터)에서 최대화 (예전: 항상 주 모니터)
+        place_on_launch_monitor(root, 1600, 900, zoom=T.IS_WINDOWS)
         root.configure(bg=T.WHITE)
         T.set_window_icon(root)
         root.protocol("WM_DELETE_WINDOW", self.on_close)

@@ -31,6 +31,7 @@ from typing import Callable, Deque, Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from motor_monitor import modbus  # noqa: E402
+from motor_monitor.screen import place_on_launch_monitor  # noqa: E402
 
 try:  # 화면 없이 통신부만 시험할 때도 가져올 수 있도록
     import tkinter as tk
@@ -603,7 +604,7 @@ class App:
         self.config_file = config_file or CONFIG_FILE
         self.tester: Optional[Tester] = None
         root.title(TITLE)
-        root.geometry("856x545")
+        place_on_launch_monitor(root, 856, 545)   # 실행한 모니터(마우스가 있는 모니터) 가운데
         root.resizable(False, False)
         root.configure(bg=PANEL)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
